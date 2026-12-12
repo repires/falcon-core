@@ -463,4 +463,10 @@ def create_api_routes(app, results_store: BacktestResultsStore):
         results = results_store.get_parameter_history(strategy_name, param)
         return jsonify(results)
 
+    @app.route('/health', methods=['GET'])
+    def health():
+        from falcon_core import __version__, git_sha
+
+        return jsonify({'status': 'ok', 'git_sha': git_sha(), 'version': __version__})
+
     logger.info("Registered backtest API routes")

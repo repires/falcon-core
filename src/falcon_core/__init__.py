@@ -8,6 +8,8 @@ Components:
 - backtesting: Event-driven backtesting with feedback loop
 """
 
+import os
+import subprocess
 from falcon_core.db_manager import DatabaseManager, get_db_manager
 from falcon_core.finviz_client import (
     FinvizClient,
