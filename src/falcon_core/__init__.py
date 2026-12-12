@@ -8,6 +8,8 @@ Components:
 - backtesting: Event-driven backtesting with feedback loop
 """
 
+import os
+import subprocess
 from falcon_core.db_manager import DatabaseManager, get_db_manager
 from falcon_core.finviz_client import (
     FinvizClient,
@@ -40,6 +42,23 @@ def get_data_sync_pipeline(*args, **kwargs):
     return DataSyncPipeline(*args, **kwargs)
 
 __version__ = "0.2.0"
+
+def git_sha() -> str:
+    '''Short SHA of the deployed commit (git rev-parse --short HEAD).
+
+    Falls back to __version__ when not run from a git checkout
+    (installed package, no git binary) so callers never fail.
+    '''
+    try:
+        return subprocess.check_output(
+            ['git', 'rev-parse', '--short', 'HEAD'],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).decode().strip()
+    except Exception:
+        return __version__
+
 __all__ = [
     'prices',
     # Database
