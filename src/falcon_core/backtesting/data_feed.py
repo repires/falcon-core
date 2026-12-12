@@ -630,8 +630,8 @@ class DataFeed:
 
         # Day 2 is the next trading day
         day2_date = day1_date + timedelta(days=1)
-        # Skip weekends
-        while day2_date.weekday() >= 5:
+        # Skip weekends and market holidays (falcon-core#20)
+        while not market_calendar.is_session(day2_date):
             day2_date += timedelta(days=1)
 
         day1_data = self.get_intraday_bars(symbol, day1_date, interval)
@@ -667,7 +667,7 @@ class DataFeed:
             trading_date = datetime.strptime(trading_date, "%Y-%m-%d")
 
         prev_date = trading_date - timedelta(days=1)
-        while prev_date.weekday() >= 5:
+        while not market_calendar.is_session(prev_date):
             prev_date -= timedelta(days=1)
 
         gappers = []

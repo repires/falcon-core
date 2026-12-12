@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timedelta
 from falcon_core.sentinel.base import BaseSentinel, SentinelResult, SentinelStatus
+from falcon_core import market_calendar
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ class BacktestEngineSentinel(BaseSentinel):
             feed = DataFeed()
             # Use a 5-day window from a recent period
             end_date = datetime.now() - timedelta(days=3)
-            while end_date.weekday() >= 5:
+            while not market_calendar.is_session(end_date):
                 end_date -= timedelta(days=1)
             start_date = end_date - timedelta(days=7)
 

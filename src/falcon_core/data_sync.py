@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
+from falcon_core import market_calendar
 
 logger = logging.getLogger(__name__)
 
@@ -212,8 +213,8 @@ class DataSyncPipeline:
         current = start
 
         while current <= end:
-            # Skip weekends
-            if current.weekday() < 5:
+            # Skip weekends and market holidays (falcon-core#20)
+            if market_calendar.is_session(current):
                 result = self.sync_daily(current)
                 results.append(result)
 
@@ -236,8 +237,8 @@ class DataSyncPipeline:
         current = start
 
         while current <= end:
-            # Skip weekends
-            if current.weekday() < 5:
+            # Skip weekends and market holidays (falcon-core#20)
+            if market_calendar.is_session(current):
                 result = self.sync_minute(current)
                 results.append(result)
 

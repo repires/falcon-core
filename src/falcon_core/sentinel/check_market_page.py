@@ -4,6 +4,7 @@ import os
 import logging
 from datetime import datetime
 from falcon_core.sentinel.base import BaseSentinel, SentinelResult, SentinelStatus
+from falcon_core import market_calendar
 
 logger = logging.getLogger(__name__)
 
@@ -110,8 +111,7 @@ class MarketPageSentinel(BaseSentinel):
             if not results:
                 # Market may be closed — check if that's expected
                 hour = now.hour
-                weekday = now.weekday()
-                if weekday >= 5 or hour < 13 or hour >= 21:  # UTC market hours ~13:30-20:00
+                if not market_calendar.is_session(now.date()) or hour < 13 or hour >= 21:  # UTC market hours ~13:30-20:00
                     checked.append(f"{sym}: no minute bars (market closed), page=${page_price:.2f}")
                     continue
                 else:
@@ -133,8 +133,7 @@ class MarketPageSentinel(BaseSentinel):
             # Check staleness
             if delay_min > MAX_DELAY_MINUTES:
                 hour = now.hour
-                weekday = now.weekday()
-                if weekday < 5 and 13 <= hour < 21:
+                if market_calendar.is_session(now.date()) and 13 <= hour < 21:
                     issues.append(f"{sym}: data is {delay_min:.0f}m old (expected <{MAX_DELAY_MINUTES}m)")
 
             # Check prev_close is set
