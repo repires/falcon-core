@@ -71,14 +71,46 @@ def get_db():
     return db
 
 
+def _read_strategy_source(name: str) -> Optional[str]:
+    """Read a strategy plugin's source code from FALCON_STRATEGY_DIR.
+
+    Strategy implementations live outside this repo (in the plugin directory
+    or the private falcon-strategies repo). Seeding reads them from there so
+    that rostered strategies carry working code and backtests can load them
+    via strategy_roster.strategy_code.
+    """
+    strategy_dir = os.getenv('FALCON_STRATEGY_DIR', '/var/lib/falcon/strategies/')
+    filepath = os.path.join(strategy_dir, f'{name}.py')
+    if not os.path.exists(filepath):
+        return None
+    try:
+        with open(filepath) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def seed_strategies(db) -> List[str]:
     """Seed all registered strategies into the strategy_roster table.
 
     Returns list of newly seeded strategy names.
     """
-    from falcon_core.backtesting.strategies import get_available_strategies
+    from falcon_core.backtesting.strategy_loader import (
+        load_strategies_from_directory,
+        load_strategies_from_db,
+    )
 
-    strategies = get_available_strategies(db=db)
+    # Strategy implementations live in the plugin directory (FALCON_STRATEGY_DIR)
+    # or in the database (strategy_roster.strategy_code, set by migration).
+    # DB takes precedence on name conflict.
+    strategy_dir = os.getenv('FALCON_STRATEGY_DIR', '/var/lib/falcon/strategies/')
+    strategies = load_strategies_from_directory(strategy_dir)
+    try:
+        db_strategies = load_strategies_from_db(db)
+    except Exception:
+        db_strategies = {}
+    strategies.update(db_strategies)
+
     seeded = []
 
     for name, cls in strategies.items():
@@ -92,13 +124,22 @@ def seed_strategies(db) -> List[str]:
 
         # Check if already exists
         existing = db.execute(
-            'SELECT id FROM strategy_roster WHERE strategy_name = %s',
+            'SELECT id, strategy_code FROM strategy_roster WHERE strategy_name = %s',
             (name,), fetch='one'
         )
 
         if existing:
-            logger.info(f"  {name}: already in roster (skipped)")
+            existing_code = existing['strategy_code'] if isinstance(existing, dict) else existing[1]
+            if existing_code:
+                logger.info(f"  {name}: already in roster with code (skipped)")
+            else:
+                logger.info(f"  {name}: already in roster without code (skipped)")
             continue
+
+        # Read strategy source code from the plugin directory
+        code = _read_strategy_source(name)
+        if code is None:
+            logger.warning(f"  {name}: no source file in {strategy_dir}, seeding without code")
 
         # Serialize params
         params_json = json.dumps(params.to_dict())
@@ -106,9 +147,10 @@ def seed_strategies(db) -> List[str]:
 
         db.execute(
             '''INSERT INTO strategy_roster
-               (strategy_name, status, symbols, interval, params, created_at, updated_at)
-               VALUES (%s, %s, %s, %s, %s, %s, %s)''',
-            (name, 'backtest', symbols, interval, params_json, now, now)
+               (strategy_name, status, symbols, interval, params, strategy_code, strategy_source, created_at, updated_at)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)''',
+            (name, 'backtest', symbols, interval, params_json, code,
+             'plugin' if code else None, now, now)
         )
 
         # Log the seeding
