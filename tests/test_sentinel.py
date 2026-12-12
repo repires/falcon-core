@@ -130,7 +130,7 @@ def test_builtin_sentinels_all_load():
     for expected in (
         "database", "data-feed", "data-feed-minute", "polygon-minute",
         "strategy-roster", "backtest-engine", "timezone", "market-page",
-        "data-freshness", "pipeline-freshness",
+        "screener-output", "trading-activity", "feedback-loop",
         "screener-output", "trading-activity",
     ):
         assert expected in names, f"{expected} missing from {names}"
@@ -178,3 +178,63 @@ def test_sessions_since_consecutive_sessions():
 def test_sessions_since_handles_none_and_future():
     assert sessions_since(None, dt.date(2026, 9, 14)) == 0
     assert sessions_since(dt.date(2026, 9, 20), dt.date(2026, 9, 14)) == 0
+
+# ── feedback-loop sentinel (falcon-core#19) ─────────────────────────────
+
+class _StubDB:
+    def __init__(self, newest):
+        self._newest = newest
+
+    def execute(self, query, fetch=None):
+        return {"newest": self._newest}
+
+
+def _feedback_result(monkeypatch, newest):
+    import falcon_core
+    from falcon_core.sentinel.check_freshness import FeedbackLoopSentinel
+
+    monkeypatch.setattr(falcon_core, "get_db_manager", lambda: _StubDB(newest))
+    return FeedbackLoopSentinel().run()
+
+
+def test_feedback_loop_passes_on_recent_run(monkeypatch):
+    result = _feedback_result(monkeypatch, dt.date.today())
+    assert result.status is SentinelStatus.PASS
+
+
+def test_feedback_loop_fails_when_table_empty(monkeypatch):
+    """The #19 failure mode: /api/feedback/history always [] because
+    feedback_results was created and never written."""
+    result = _feedback_result(monkeypatch, None)
+    assert result.status is SentinelStatus.FAIL
+    assert "no feedback runs" in result.reason
+
+
+def test_feedback_loop_fails_when_stale(monkeypatch):
+    result = _feedback_result(monkeypatch, dt.date.today() - dt.timedelta(days=30))
+    assert result.status is SentinelStatus.FAIL
+
+
+# ── dry-run persists nothing (falcon-core#19) ────────────────────────────
+
+def test_feedback_loop_dry_run_writes_no_json_and_sends_no_notification(tmp_path):
+    from falcon_core.backtesting.scheduler import FeedbackLoopScheduler
+
+    sched = object.__new__(FeedbackLoopScheduler)
+    sched._strategies = {}
+    sched.results_dir = tmp_path
+    sched.auto_apply = False
+    sched.notify_webhook = None
+    sched._results_store = None
+    sched._last_run = None
+    sent = []
+    sched._send_notification = lambda results: sent.append(results)
+
+    day = dt.date(2026, 9, 11)
+    sched.run_feedback_loop(day, dry_run=True)
+    assert not list(tmp_path.glob("feedback_*.json"))
+    assert sent == []
+
+    sched.run_feedback_loop(day, dry_run=False)
+    assert (tmp_path / "feedback_2026-09-11.json").exists()
+    assert len(sent) == 1

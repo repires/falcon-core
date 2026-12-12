@@ -268,3 +268,85 @@ class PipelineFreshnessSentinel(BaseSentinel):
             ),
             details=details,
         )
+class FeedbackLoopSentinel(BaseSentinel):
+    """
+    Verify the feedback loop has run recently by checking the
+    feedback_results table for the newest run_date.
+    """
+
+    name = "feedback-loop"
+    description = "Verify feedback loop results exist in DB"
+
+    def check(self) -> SentinelResult:
+        problems = []
+        details = {}
+        worst = SentinelStatus.PASS
+
+        def escalate(status: SentinelStatus):
+            nonlocal worst
+            order = {
+                SentinelStatus.PASS: 0,
+                SentinelStatus.WARN: 1,
+                SentinelStatus.FAIL: 2,
+            }
+            if order[status] > order[worst]:
+                worst = status
+
+        try:
+            from falcon_core import get_db_manager
+            db = get_db_manager()
+        except Exception as e:
+            problems.append(f"Cannot connect to database: {e}")
+            escalate(SentinelStatus.FAIL)
+            return SentinelResult(
+                name=self.name,
+                status=worst,
+                reason="; ".join(problems),
+                details=details,
+            )
+
+        today = date.today()
+
+        # Get newest feedback run date
+        try:
+            row = db.execute(
+                "SELECT max(run_date) AS newest FROM feedback_results",
+                fetch="one",
+            )
+            newest = _as_date(row["newest"] if row else None)
+            details["newest_run_date"] = str(newest) if newest else None
+
+            if newest is None:
+                problems.append("no feedback runs recorded")
+                escalate(SentinelStatus.FAIL)
+            else:
+                # Thresholds based on days since last run
+                days_since = (today - newest).days
+                details["days_since_last_run"] = days_since
+                if days_since > BACKTEST_FAIL_DAYS:
+                    problems.append(f"feedback loop stale: last run {days_since}d ago")
+                    escalate(SentinelStatus.FAIL)
+                elif days_since > BACKTEST_WARN_DAYS:
+                    problems.append(f"feedback loop stale: last run {days_since}d ago")
+                    escalate(SentinelStatus.WARN)
+        except Exception as e:
+            problems.append(f"feedback loop DB error: {e}")
+            escalate(SentinelStatus.FAIL)
+
+        if problems:
+            return SentinelResult(
+                name=self.name,
+                status=worst,
+                reason="; ".join(problems),
+                details=details,
+            )
+
+        return SentinelResult(
+            name=self.name,
+            status=SentinelStatus.PASS,
+            reason=(
+                f"feedback loop OK {details.get('newest_run_date')} · "
+                f"stale {details.get('days_since_last_run', 0)} days"
+            ),
+            details=details,
+        )

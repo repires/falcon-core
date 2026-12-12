@@ -117,6 +117,7 @@ class SentinelRunner:
             # 24 days of zero orders.
             ("falcon_core.sentinel.check_trading_activity", "ScreenerOutputSentinel"),
             ("falcon_core.sentinel.check_trading_activity", "TradingActivitySentinel"),
+            ("falcon_core.sentinel.check_freshness", "FeedbackLoopSentinel"),
         ]
 
         for module_path, class_name in sentinel_factories:
