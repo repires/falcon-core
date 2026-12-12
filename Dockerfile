@@ -1,5 +1,6 @@
 # Fedora-native base (mandate: Fedora base OS for every part of the solution)
 FROM registry.fedoraproject.org/fedora:42
+ARG FALCON_CORE_REF
 
 WORKDIR /app
 
@@ -12,3 +13,7 @@ RUN pip install --upgrade pip
 
 COPY . .
 RUN pip install --no-cache-dir --timeout 120 ".[full]"
+# Record the falcon-core commit that produced this image. Pass --build-arg
+# FALCON_CORE_REF=<sha> to bust cache and record the revision.
+RUN echo "${FALCON_CORE_REF:-unknown}" > /app/core.revision
+LABEL org.opencontainers.image.revision=${FALCON_CORE_REF}
