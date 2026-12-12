@@ -426,7 +426,7 @@ class SimpleBacktestEngine(BacktestEngine):
         # reporting the period return is honest; extrapolating it is not
         # (falcon-core#21).
         days = (end_date - start_date).days
-        years = days / 365.25
+        years = days / TRADING_DAYS_PER_YEAR
         if years >= (1.0 / TRADING_DAYS_PER_YEAR):
             annual_return = ((1 + total_return) ** (1 / years)) - 1
         else:
@@ -630,19 +630,7 @@ class BTBacktestEngine(BacktestEngine):
     ) -> BacktestResult:
         """Run backtest using bt library"""
         if self._bt is None:
-            # Loud, not a warning: a caller that asked for the event-driven engine
-            # and silently got the vectorized one has been measuring something
-            # other than what it thinks (falcon-core#21). The returned result
-            # carries engine_used='SimpleBacktestEngine' so the run row is honest.
-            logger.error(
-                "BTBacktestEngine requested but bt/ffn are not installed; "
-                "falling back to SimpleBacktestEngine for %s/%s. Results are "
-                "vectorized, not event-driven.", strategy.name, symbol,
-            )
-            simple = SimpleBacktestEngine(
-                self.initial_capital, self.commission, self.slippage
-            )
-            return simple.run(strategy, data, symbol)
+            raise RuntimeError("BTBacktestEngine requires bt and ffn packages. Install with: pip install bt ffn")
 
         # Generate signals from our strategy
         signals = strategy.run(data, symbol)

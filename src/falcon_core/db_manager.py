@@ -1187,6 +1187,12 @@ class DatabaseManager:
                     total_trades INTEGER DEFAULT 0,
                     signals_count INTEGER DEFAULT 0,
                     parameters TEXT,
+                    status TEXT DEFAULT 'ok',
+                    reason TEXT DEFAULT '',
+                    bars_loaded INTEGER DEFAULT 0,
+                    engine_used TEXT DEFAULT '',
+                    bar_frequency VARCHAR(10) DEFAULT '5m',
+                    metrics_reliable INTEGER DEFAULT 1,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             '''
@@ -1232,6 +1238,12 @@ class DatabaseManager:
                     total_trades INTEGER DEFAULT 0,
                     signals_count INTEGER DEFAULT 0,
                     parameters TEXT,
+                    status TEXT DEFAULT 'ok',
+                    reason TEXT DEFAULT '',
+                    bars_loaded INTEGER DEFAULT 0,
+                    engine_used TEXT DEFAULT '',
+                    bar_frequency VARCHAR(10) DEFAULT '5m',
+                    metrics_reliable BOOLEAN DEFAULT TRUE,
                     created_at TIMESTAMP DEFAULT NOW()
                 )
             '''
@@ -1272,6 +1284,21 @@ class DatabaseManager:
         self.execute('CREATE INDEX IF NOT EXISTS idx_backtest_runs_strategy ON backtest_runs(strategy_name)')
         self.execute('CREATE INDEX IF NOT EXISTS idx_feedback_results_date ON feedback_results(run_date)')
         self.execute('CREATE INDEX IF NOT EXISTS idx_parameter_history_strategy ON parameter_history(strategy_name)')
+
+        # Migration: provenance columns for DBs created before they existed.
+        _prov = {
+            "status": "TEXT DEFAULT 'ok'",
+            "reason": "TEXT DEFAULT ''",
+            "bars_loaded": "INTEGER DEFAULT 0",
+            "engine_used": "TEXT DEFAULT ''",
+            "bar_frequency": "VARCHAR(10) DEFAULT '5m'",
+            "metrics_reliable": "BOOLEAN DEFAULT TRUE" if self.db_type == 'postgresql' else "INTEGER DEFAULT 1",
+        }
+        for _col, _typ in _prov.items():
+            try:
+                self.execute(f"ALTER TABLE backtest_runs ADD COLUMN {_col} {_typ}")
+            except Exception:
+                pass  # column already exists
 
         logger.info("Backtest results tables created")
 

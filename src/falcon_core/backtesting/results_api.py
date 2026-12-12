@@ -38,6 +38,12 @@ class BacktestRunRecord:
     total_trades: int = 0
     signals_count: int = 0
     parameters: Dict = None
+    status: str = "ok"
+    reason: str = ""
+    bars_loaded: int = 0
+    engine_used: str = ""
+    bar_frequency: str = "5m"
+    metrics_reliable: bool = True
     created_at: datetime = None
 
     def to_dict(self) -> Dict:
@@ -130,6 +136,12 @@ class BacktestResultsStore:
                 total_trades INTEGER DEFAULT 0,
                 signals_count INTEGER DEFAULT 0,
                 parameters TEXT,
+                status TEXT DEFAULT 'ok',
+                reason TEXT DEFAULT '',
+                bars_loaded INTEGER DEFAULT 0,
+                engine_used TEXT DEFAULT '',
+                bar_frequency VARCHAR(10) DEFAULT '5m',
+                metrics_reliable INTEGER DEFAULT 1,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )""",
             """CREATE TABLE IF NOT EXISTS feedback_results (
@@ -211,8 +223,8 @@ class BacktestResultsStore:
             INSERT INTO backtest_runs
             (strategy_name, symbol, trading_date, interval, total_return,
              max_drawdown, sharpe_ratio, win_rate, total_trades, signals_count,
-             parameters)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             parameters, status, reason, bars_loaded, engine_used, bar_frequency, metrics_reliable)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             record.strategy_name,
             record.symbol,
@@ -225,6 +237,12 @@ class BacktestResultsStore:
             int(record.total_trades),
             int(record.signals_count),
             json.dumps(record.parameters, default=float) if record.parameters else None,
+            getattr(record, "status", "ok"),
+            getattr(record, "reason", ""),
+            int(getattr(record, "bars_loaded", 0) or 0),
+            getattr(record, "engine_used", ""),
+            getattr(record, "bar_frequency", record.interval),
+            bool(getattr(record, "metrics_reliable", True)),
         ))
         return result if isinstance(result, int) else 0
 

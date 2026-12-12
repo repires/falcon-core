@@ -35,7 +35,12 @@ class FakeRecord:
     total_trades: int = 0
     signals_count: int = 0
     parameters: Dict = None
-
+    status: str = "ok"
+    reason: str = ""
+    bars_loaded: int = 0
+    engine_used: str = ""
+    bar_frequency: str = "1m"
+    metrics_reliable: bool = True
 
 class FakeResult:
     def __init__(self, **kw):
