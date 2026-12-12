@@ -21,7 +21,7 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Optional
 
-from falcon_core.market_calendar import previous_session
+from falcon_core.market_calendar import MarketCalendarError, previous_session
 from falcon_core.sentinel.base import (
     BaseSentinel,
     SentinelResult,
@@ -55,7 +55,13 @@ def _previous_session(d: date) -> date:
     not: the day after a holiday, every threshold shifted by one and the check
     reported an outage that had not happened (falcon-core#30).
     """
-    return previous_session(d)
+    try:
+        return previous_session(d)
+    except MarketCalendarError as e:
+        logger.warning("Market calendar unavailable in _previous_session: %s", e)
+        # Return a date far in the past so sessions_since will be large,
+        # triggering a FAIL status rather than crashing.
+        return date(1900, 1, 1)
 
 
 def _as_date(value) -> Optional[date]:
@@ -111,9 +117,9 @@ class DataFreshnessSentinel(BaseSentinel):
                 status=SentinelStatus.FAIL,
                 reason="daily_bars is empty — nothing has ever been ingested",
             )
-
         expected = _previous_session(date.today())
         behind = sessions_since(newest_daily, expected)
+
 
         details = {
             "daily_newest": str(newest_daily),

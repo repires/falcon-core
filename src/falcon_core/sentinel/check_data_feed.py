@@ -9,6 +9,7 @@ from falcon_core.sentinel.base import (
     probe_session,
 )
 
+from falcon_core.market_calendar import MarketCalendarError
 logger = logging.getLogger(__name__)
 
 PROBE_SYMBOL = "SPY"
@@ -40,7 +41,15 @@ class DataFeedSentinel(BaseSentinel):
             )
 
         # 2. Try fetching daily data from flat files
-        probe_date = probe_session()
+        try:
+            probe_date = probe_session()
+        except MarketCalendarError as e:
+            # Market calendar unavailable, treat as skip
+            return SentinelResult(
+                name=self.name,
+                status=SentinelStatus.SKIP,
+                reason=f"Market calendar unavailable: {e}",
+            )
         try:
             data = feed.get_historical_data(
                 PROBE_SYMBOL, probe_date, probe_date,
@@ -127,7 +136,14 @@ class DataFeedMinuteSentinel(BaseSentinel):
                 reason="Flat files client not available",
             )
 
-        probe_date = probe_session()
+        try:
+            probe_date = probe_session()
+        except MarketCalendarError as e:
+            return SentinelResult(
+                name=self.name,
+                status=SentinelStatus.SKIP,
+                reason=f"Market calendar unavailable: {e}",
+            )
         try:
             data = feed.get_historical_data(
                 PROBE_SYMBOL, probe_date, probe_date,

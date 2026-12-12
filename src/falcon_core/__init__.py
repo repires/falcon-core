@@ -40,8 +40,39 @@ def get_data_sync_pipeline(*args, **kwargs):
     return DataSyncPipeline(*args, **kwargs)
 
 __version__ = "0.2.0"
+
+_git_sha_cache = None
+
+def git_sha() -> str:
+    """Return current git SHA or build metadata fallback.
+
+    Priority: GIT_SHA env var, then `git rev-parse HEAD`, else "unknown".
+    Cached after first resolution.
+    """
+    global _git_sha_cache
+    if _git_sha_cache is not None:
+        return _git_sha_cache
+    import os, subprocess
+    env_sha = os.environ.get("GIT_SHA", "").strip()
+    if env_sha:
+        _git_sha_cache = env_sha
+        return _git_sha_cache
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=2,
+        )
+        if result.returncode == 0:
+            _git_sha_cache = result.stdout.strip()
+            return _git_sha_cache
+    except Exception:
+        pass
+    _git_sha_cache = "unknown"
+    return _git_sha_cache
 __all__ = [
     'prices',
+    'git_sha',
+    '__version__',
     # Database
     "DatabaseManager",
     "get_db_manager",

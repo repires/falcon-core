@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
+from falcon_core.market_calendar import MarketCalendarError, is_session, previous_session
+
 logger = logging.getLogger(__name__)
 
 
@@ -35,12 +37,14 @@ class SentinelResult:
     details: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        from falcon_core import git_sha as _git_sha
         return {
             "name": self.name,
             "status": self.status.value,
             "reason": self.reason,
             "elapsed_ms": round(self.elapsed_ms, 1),
             "details": self.details,
+            "git_sha": _git_sha(),
         }
 
 

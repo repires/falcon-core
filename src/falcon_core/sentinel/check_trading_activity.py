@@ -23,7 +23,7 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Optional
 
-from falcon_core.market_calendar import is_session, previous_session
+from falcon_core.market_calendar import MarketCalendarError, is_session, previous_session
 from falcon_core.sentinel.base import (
     BaseSentinel,
     SentinelResult,
@@ -65,7 +65,15 @@ def _newest_session(today: Optional[date] = None) -> date:
     previous session, so a Sunday does not read as an outage.
     """
     today = today or date.today()
-    return today if is_session(today) else previous_session(today)
+    if is_session(today):
+        return today
+    try:
+        return previous_session(today)
+    except MarketCalendarError as e:
+        logger.warning("Market calendar unavailable in _newest_session: %s", e)
+        # Return a date far in the past so sessions_since will be large,
+        # triggering a FAIL status rather than crashing.
+        return date(1900, 1, 1)
 
 
 def _db():
