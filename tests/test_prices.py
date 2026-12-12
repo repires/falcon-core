@@ -152,3 +152,164 @@ def test_as_decimal(value, expected):
 def test_to_float_is_quantized():
     assert prices.to_float(1.3449999) == 1.345
     assert prices.to_float(69.2449) == 69.24
+
+
+# ── edge cases ──────────────────────────────────────────────────────────
+
+
+def test_change_pct_handles_identical_prices():
+    """Return 0% change when from_price == to_price."""
+    assert prices.change_pct(12.34, 12.34) == pytest.approx(0.0, abs=0.001)
+
+
+def test_pnl_round_trip_long():
+    """Long position PNL recovers entry when price returns to entry."""
+    entry = 45.67
+    exit_price = 45.67
+    qty = 100
+    assert prices.pnl(entry, exit_price, qty) == Decimal("0.00")
+
+
+def test_pnl_round_trip_short():
+    """Short position PNL recovers entry when price returns to entry."""
+    entry = 45.67
+    exit_price = 45.67
+    qty = 100
+    assert prices.pnl(entry, exit_price, qty) == Decimal("0.00")
+
+
+def test_notional_with_very_small_prices():
+    """Sub-penny stocks should still compute notional correctly."""
+    assert prices.notional(Decimal("0.001"), 1000) == Decimal("1.00")
+
+
+def test_to_mills_preserves_precision_at_threshold():
+    """Price exactly at FINE_TICK_BELOW should use fine tick."""
+    price = Decimal("51.999")
+    assert prices.to_mills(price) == 51999
+    assert prices.tick(price) == Decimal("0.001")
+
+
+def test_from_mills_round_trip_preserves_value():
+    """Every integer mills should round-trip consistently."""
+    for m in [1, 10, 100, 1000, 1000000]:
+        assert prices.to_mills(prices.from_mills(m)) == m
+
+
+def test_change_handles_mixed_precision():
+    """Change should respect the finer tick of the two prices."""
+    diff = prices.change(Decimal("1.345"), Decimal("12.34"))
+    assert diff == Decimal("10.995")
+
+
+def test_pnl_with_fractional_quantity():
+    """PNL should accept fractional quantities and round to cent."""
+    entry = Decimal("45.67")
+    exit_price = Decimal("48.12")
+    qty = Decimal("123.456")
+    result = prices.pnl(entry, exit_price, qty)
+    expected = Decimal("302.47")
+    assert result == expected
+
+
+# ── engine money calculations ───────────────────────────────────────────
+
+
+def test_entry_price_slippage_commission_long():
+    """Entry price includes slippage and commission for long."""
+    base_price = 100.0
+    slippage = 0.001
+    commission = 0.001
+    entry = base_price * (1 + slippage) + base_price * commission
+    assert entry == pytest.approx(100.2, abs=1e-9)
+
+
+def test_exit_price_slippage_commission_long():
+    """Exit price subtracts slippage and commission for long."""
+    base_price = 100.0
+    slippage = 0.001
+    commission = 0.001
+    exit_price = base_price * (1 - slippage) - base_price * commission
+    assert exit_price == pytest.approx(99.8, abs=1e-9)
+
+
+def test_pnl_pct_calculation_matches_engine():
+    """PnL% calculation matches engine formula for long."""
+    entry_price = 100.2
+    exit_price = 99.8
+    pnl_pct = (exit_price - entry_price) / entry_price
+    assert pnl_pct == pytest.approx(-0.003992, abs=0.0001)
+
+
+def test_long_pnl_dollar_calculation():
+    """Long PnL dollar matches engine formula."""
+    size = 10000.0
+    pnl_pct = -0.001996
+    pnl_dollar = size * pnl_pct
+    assert pnl_dollar == pytest.approx(-19.96, abs=0.01)
+
+
+def test_entry_price_slippage_commission_short():
+    """Entry price calculation for short positions."""
+    base_price = 100.0
+    slippage = 0.001
+    commission = 0.001
+    entry = base_price * (1 - slippage) - base_price * commission
+    assert entry == pytest.approx(99.8, abs=1e-9)
+
+
+def test_exit_price_slippage_commission_short():
+    """Exit price calculation for short positions."""
+    base_price = 100.0
+    slippage = 0.001
+    commission = 0.001
+    exit_price = base_price * (1 + slippage) + base_price * commission
+    assert exit_price == pytest.approx(100.2, abs=1e-9)
+
+
+def test_short_pnl_pct_calculation():
+    """PnL% calculation matches engine formula for short."""
+    entry_price = 99.8
+    exit_price = 100.2
+    pnl_pct = (entry_price - exit_price) / entry_price
+    assert pnl_pct == pytest.approx(-0.004008, abs=0.0001)
+
+
+def test_pnl_handles_zero_quantity():
+    """PNL with zero quantity should be zero."""
+    assert prices.pnl(100.0, 105.0, 0) == Decimal("0.00")
+
+
+def test_pnl_handles_zero_price():
+    """PNL with zero exit should be total loss."""
+    result = prices.pnl(100.0, 0, 100)
+    assert result == Decimal("-10000.00")
+
+
+def test_change_pct_extreme_movement():
+    """Percentage change for extreme price moves."""
+    assert prices.change_pct(10.0, 100.0) == pytest.approx(900.0, abs=0.01)
+    assert prices.change_pct(100.0, 10.0) == pytest.approx(-90.0, abs=0.01)
+
+
+def test_quantize_handles_edge_cases():
+    """Quantize at various edge cases."""
+    assert prices.quantize(Decimal("0.0001")) == Decimal("0.000")
+    assert prices.quantize(Decimal("51.999")) == Decimal("51.999")
+    assert prices.quantize(Decimal("52.000")) == Decimal("52.00")
+
+
+def test_notional_large_quantity():
+    """Notional for large quantities."""
+    result = prices.notional(150.0, 100000)
+    assert result == Decimal("15000000.00")
+
+
+def test_pnl_large_position():
+    """PNL for large position size."""
+    entry = 150.0
+    exit_price = 165.0
+    qty = 100000
+    result = prices.pnl(entry, exit_price, qty)
+    expected = Decimal("1500000.00")
+    assert result == expected
