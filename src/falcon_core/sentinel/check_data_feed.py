@@ -8,6 +8,7 @@ from falcon_core.sentinel.base import (
     SentinelStatus,
     probe_session,
 )
+from falcon_core import market_calendar
 
 logger = logging.getLogger(__name__)
 
@@ -232,9 +233,8 @@ class PolygonMinuteSentinel(BaseSentinel):
 
         if not results:
             # Could be outside market hours
-            weekday = now.weekday()
             hour = now.hour
-            if weekday >= 5 or hour < 4 or hour >= 20:
+            if not market_calendar.is_session(now.date()) or hour < 4 or hour >= 20:
                 return SentinelResult(
                     name=self.name,
                     status=SentinelStatus.PASS,
@@ -261,9 +261,8 @@ class PolygonMinuteSentinel(BaseSentinel):
         # On a DELAYED plan, expect ~15-20 min delay during market hours
         if delay_minutes > 30:
             # Could be outside market hours
-            weekday = now.weekday()
             hour = now.hour
-            if weekday >= 5 or hour < 9 or hour >= 17:
+            if not market_calendar.is_session(now.date()) or hour < 9 or hour >= 17:
                 return SentinelResult(
                     name=self.name,
                     status=SentinelStatus.PASS,
