@@ -1286,8 +1286,8 @@ class DatabaseManager:
                 timestamp = timestamp.isoformat()
 
             self.execute(
-                'INSERT INTO account (id, cash, last_updated) VALUES (%s, %s, %s)',
-                (1, initial_balance, timestamp)
+                'INSERT INTO account (id, cash, initial_balance, last_updated) VALUES (%s, %s, %s, %s)',
+                (1, initial_balance, initial_balance, timestamp)
             )
             logger.info(f"Account initialized with ${initial_balance:,.2f}")
         else:
