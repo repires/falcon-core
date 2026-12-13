@@ -35,11 +35,13 @@ class SentinelResult:
     details: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        from falcon_core import git_sha
         return {
             "name": self.name,
             "status": self.status.value,
             "reason": self.reason,
             "elapsed_ms": round(self.elapsed_ms, 1),
+            "git_sha": git_sha(),
             "details": self.details,
         }
 

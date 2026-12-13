@@ -20,6 +20,10 @@ from falcon_core.sentinel.base import (
     SentinelStatus,
     probe_session,
 )
+from falcon_core import git_sha
+from falcon_core.market_calendar import MarketCalendarError
+from falcon_core.sentinel import check_trading_activity as ct
+from falcon_core.sentinel.check_trading_activity import ScreenerOutputSentinel
 
 
 # ── probe_session ───────────────────────────────────────────────────────
@@ -178,3 +182,39 @@ def test_sessions_since_consecutive_sessions():
 def test_sessions_since_handles_none_and_future():
     assert sessions_since(None, dt.date(2026, 9, 14)) == 0
     assert sessions_since(dt.date(2026, 9, 20), dt.date(2026, 9, 14)) == 0
+
+# ── git_sha / to_dict ───────────────────────────────────────────────────
+
+def test_git_sha_env_wins(monkeypatch):
+    monkeypatch.setenv("GIT_SHA", "abc1234")
+    assert git_sha() == "abc1234"
+
+def test_git_sha_unknown_when_git_fails(monkeypatch):
+    monkeypatch.setenv("GIT_SHA", "")
+    def _boom(*a, **k):
+        raise OSError("no git")
+    monkeypatch.setattr("subprocess.check_output", _boom)
+    assert git_sha() == "unknown"
+
+def test_to_dict_includes_git_sha(monkeypatch):
+    monkeypatch.setenv("GIT_SHA", "abc1234")
+    d = SentinelResult(name="x", status=SentinelStatus.PASS, reason="r").to_dict()
+    assert d["git_sha"] == "abc1234"
+
+# ── calendar outage -> SKIP ─────────────────────────────────────────────
+
+def test_trading_activity_skips_on_calendar_error(monkeypatch):
+    class _FakeDB:
+        def execute(self, *args, **kwargs):
+            sql = args[0] if args else ""
+            if "count(*)" in sql:
+                return {"runs": 0, "recs": 0}
+            return {"newest": dt.date(2026, 9, 11)}
+    monkeypatch.setattr(ct, "_db", lambda: _FakeDB())
+    monkeypatch.setattr(ct, "is_session", lambda d: False)
+    def _boom(d):
+        raise MarketCalendarError("calendar down")
+    monkeypatch.setattr(ct, "previous_session", _boom)
+    result = ScreenerOutputSentinel().check()
+    assert result.status is SentinelStatus.SKIP
+    assert "calendar" in result.reason.lower()

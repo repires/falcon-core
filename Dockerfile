@@ -1,8 +1,7 @@
 # Fedora-native base (mandate: Fedora base OS for every part of the solution)
 FROM registry.fedoraproject.org/fedora:42
-
-WORKDIR /app
-
+ARG GIT_SHA="unknown"
+ENV GIT_SHA=${GIT_SHA}
 # python3 + build deps via dnf (git for git+ installs; gcc/python3-devel for any sdist builds).
 # python3-lxml: Fedora-native lxml so yfinance get_earnings_dates() HTML scrape works
 # out of the box (no per-run `pip install lxml` — see foreman ANSWER-014/015).
