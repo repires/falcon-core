@@ -40,7 +40,29 @@ def get_data_sync_pipeline(*args, **kwargs):
     return DataSyncPipeline(*args, **kwargs)
 
 __version__ = "0.2.0"
+
+def git_sha() -> str:
+    """Short SHA of the deployed commit.
+
+    Priority: GIT_SHA env (baked into image at build) > git rev-parse
+    (local checkout) > "unknown". Never raises.
+    """
+    import os
+    sha = os.environ.get("GIT_SHA", "").strip()
+    if sha:
+        return sha
+    try:
+        import subprocess
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).decode().strip() or "unknown"
+    except Exception:
+        return "unknown"
 __all__ = [
+
     'prices',
     # Database
     "DatabaseManager",
@@ -59,4 +81,5 @@ __all__ = [
     "get_data_feed",
     # Data Sync
     "get_data_sync_pipeline",
+    "git_sha",
 ]
