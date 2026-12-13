@@ -1,6 +1,9 @@
 # Fedora-native base (mandate: Fedora base OS for every part of the solution)
 FROM registry.fedoraproject.org/fedora:42
 
+ARG GIT_SHA=unknown
+ENV FALCON_GIT_SHA=${GIT_SHA}
+
 WORKDIR /app
 
 # python3 + build deps via dnf (git for git+ installs; gcc/python3-devel for any sdist builds).

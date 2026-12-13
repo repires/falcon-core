@@ -11,6 +11,8 @@ import time
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+
+from falcon_core import git_sha
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -39,6 +41,7 @@ class SentinelResult:
             "name": self.name,
             "status": self.status.value,
             "reason": self.reason,
+            "git_sha": git_sha(),
             "elapsed_ms": round(self.elapsed_ms, 1),
             "details": self.details,
         }

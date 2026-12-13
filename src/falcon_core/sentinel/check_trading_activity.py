@@ -23,7 +23,7 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Optional
 
-from falcon_core.market_calendar import is_session, previous_session
+from falcon_core.market_calendar import MarketCalendarError, is_session, previous_session
 from falcon_core.sentinel.base import (
     BaseSentinel,
     SentinelResult,
@@ -113,7 +113,14 @@ class ScreenerOutputSentinel(BaseSentinel):
                 reason="No screener run has ever produced a recommendation",
             )
 
-        expected = _newest_session()
+        try:
+            expected = _newest_session()
+        except MarketCalendarError as e:
+            return SentinelResult(
+                name=self.name,
+                status=SentinelStatus.SKIP,
+                reason=f"Market calendar unavailable: {e}",
+            )
         behind = sessions_since(newest, expected)
         details = {
             "newest_recommendation": str(newest),
@@ -185,7 +192,14 @@ class TradingActivitySentinel(BaseSentinel):
             return SentinelResult(name=self.name, status=SentinelStatus.FAIL,
                                   reason="No order has ever been placed")
 
-        expected = _newest_session()
+        try:
+            expected = _newest_session()
+        except MarketCalendarError as e:
+            return SentinelResult(
+                name=self.name,
+                status=SentinelStatus.SKIP,
+                reason=f"Market calendar unavailable: {e}",
+            )
         behind = sessions_since(newest, expected)
         details = {
             "newest_order": str(newest),

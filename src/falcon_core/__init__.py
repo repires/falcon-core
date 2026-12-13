@@ -7,6 +7,8 @@ Components:
 - config: Configuration management
 - backtesting: Event-driven backtesting with feedback loop
 """
+import os
+import subprocess
 
 from falcon_core.db_manager import DatabaseManager, get_db_manager
 from falcon_core.finviz_client import (
@@ -39,9 +41,35 @@ def get_data_sync_pipeline(*args, **kwargs):
     from falcon_core.data_sync import DataSyncPipeline
     return DataSyncPipeline(*args, **kwargs)
 
+def git_sha() -> str:
+    """Return the deployed commit SHA, or ``unknown`` outside a checkout.
+
+    Resolution order: ``FALCON_GIT_SHA`` env (baked into images at build
+    time), else ``git rev-parse HEAD`` in the package's repo, else
+    ``unknown``.  Callers use this to stamp health/status output so an
+    operator can tell which build is actually running.
+    """
+    env_sha = os.environ.get("FALCON_GIT_SHA", "").strip()
+    if env_sha:
+        return env_sha
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    sha = out.stdout.strip()
+    return sha or "unknown"
+
 __version__ = "0.2.0"
 __all__ = [
     'prices',
+    "git_sha",
     # Database
     "DatabaseManager",
     "get_db_manager",

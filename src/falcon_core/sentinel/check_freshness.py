@@ -21,7 +21,7 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Optional
 
-from falcon_core.market_calendar import previous_session
+from falcon_core.market_calendar import MarketCalendarError, previous_session
 from falcon_core.sentinel.base import (
     BaseSentinel,
     SentinelResult,
@@ -112,7 +112,14 @@ class DataFreshnessSentinel(BaseSentinel):
                 reason="daily_bars is empty — nothing has ever been ingested",
             )
 
-        expected = _previous_session(date.today())
+        try:
+            expected = _previous_session(date.today())
+        except MarketCalendarError as e:
+            return SentinelResult(
+                name=self.name,
+                status=SentinelStatus.SKIP,
+                reason=f"Market calendar unavailable: {e}",
+            )
         behind = sessions_since(newest_daily, expected)
 
         details = {

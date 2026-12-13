@@ -12,6 +12,7 @@ import datetime as dt
 import pytest
 
 from falcon_core.sentinel import check_trading_activity as activity
+from falcon_core.market_calendar import MarketCalendarError
 from falcon_core.sentinel.base import SentinelStatus
 
 
@@ -96,6 +97,15 @@ def test_unreadable_table_fails_loudly(frozen, monkeypatch):
     assert result.status is SentinelStatus.FAIL
     assert "relation does not exist" in result.reason
 
+
+def test_calendar_unavailable_skips_not_fails(monkeypatch):
+    def boom(today=None):
+        raise MarketCalendarError("no session before target")
+    monkeypatch.setattr(activity, "_newest_session", boom)
+    db = _FakeDB(newest=dt.datetime(2026, 10, 5, 8, 0), runs=4, recs=14)
+    result = _screener(monkeypatch, db)
+    assert result.status is SentinelStatus.SKIP
+    assert "Market calendar unavailable" in result.reason
 
 # ── trading activity ────────────────────────────────────────────────────
 
