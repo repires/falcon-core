@@ -39,6 +39,12 @@ class BacktestRunRecord:
     signals_count: int = 0
     parameters: Dict = None
     created_at: datetime = None
+    status: str = "ok"
+    reason: str = "no_trades"
+    bars_loaded: int = 0
+    engine_used: str = "unknown"
+    bar_frequency: str = "unknown"
+    metrics_reliable: bool = False
 
     def to_dict(self) -> Dict:
         d = asdict(self)
@@ -211,8 +217,9 @@ class BacktestResultsStore:
             INSERT INTO backtest_runs
             (strategy_name, symbol, trading_date, interval, total_return,
              max_drawdown, sharpe_ratio, win_rate, total_trades, signals_count,
-             parameters)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             parameters, status, reason, bars_loaded, engine_used, 
+             bar_frequency, metrics_reliable)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             record.strategy_name,
             record.symbol,
@@ -225,6 +232,12 @@ class BacktestResultsStore:
             int(record.total_trades),
             int(record.signals_count),
             json.dumps(record.parameters, default=float) if record.parameters else None,
+            record.status,
+            record.reason,
+            int(record.bars_loaded),
+            record.engine_used,
+            record.bar_frequency,
+            bool(record.metrics_reliable),
         ))
         return result if isinstance(result, int) else 0
 

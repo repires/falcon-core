@@ -236,6 +236,33 @@ class BacktestEngine(ABC):
 
         return results
 
+    def _error_result(
+        self,
+        strategy: BaseStrategy,
+        symbol: str,
+        reason: str,
+        bars_loaded: int,
+        data: Optional[pd.DataFrame] = None,
+    ) -> BacktestResult:
+        """Return a result flagged as a failed run (falcon-core#21)."""
+        has_rows = data is not None and len(data) > 0
+        return BacktestResult(
+            strategy_name=strategy.name,
+            symbol=symbol,
+            start_date=data.index[0] if has_rows else None,
+            end_date=data.index[-1] if has_rows else None,
+            total_return=0.0,
+            annual_return=0.0,
+            benchmark_return=0.0,
+            params_used=strategy.params.to_dict(),
+            status='error',
+            reason=reason,
+            bars_loaded=bars_loaded,
+            engine_used=type(self).__name__,
+            bar_frequency=_infer_bar_frequency(data) if has_rows else None,
+            metrics_reliable=False,
+        )
+
 
 class SimpleBacktestEngine(BacktestEngine):
     """
@@ -568,31 +595,6 @@ class SimpleBacktestEngine(BacktestEngine):
             bar_frequency=_infer_bar_frequency(data),
         )
 
-    def _error_result(
-        self,
-        strategy: BaseStrategy,
-        symbol: str,
-        reason: str,
-        bars_loaded: int,
-        data: Optional[pd.DataFrame] = None,
-    ) -> BacktestResult:
-        """Return a result flagged as a failed run (falcon-core#21)."""
-        has_rows = data is not None and len(data) > 0
-        return BacktestResult(
-            strategy_name=strategy.name,
-            symbol=symbol,
-            start_date=data.index[0] if has_rows else None,
-            end_date=data.index[-1] if has_rows else None,
-            total_return=0.0,
-            annual_return=0.0,
-            benchmark_return=0.0,
-            params_used=strategy.params.to_dict(),
-            status='error',
-            reason=reason,
-            bars_loaded=bars_loaded,
-            engine_used=type(self).__name__,
-            bar_frequency=_infer_bar_frequency(data) if has_rows else None,
-        )
 
 
 class BTBacktestEngine(BacktestEngine):
@@ -643,6 +645,25 @@ class BTBacktestEngine(BacktestEngine):
                 self.initial_capital, self.commission, self.slippage
             )
             return simple.run(strategy, data, symbol)
+
+        # Same no_data / min_bars guards as SimpleBacktestEngine (falcon-core#21);
+        # without them the bt path crashes on an empty frame instead of
+        # returning a flagged error result.
+        bars = 0 if data is None else len(data)
+        min_bars = getattr(strategy, 'min_bars', 0) or 0
+        if bars == 0:
+            logger.error(
+                "Backtest for %s/%s loaded 0 bars", strategy.name, symbol,
+            )
+            return self._error_result(strategy, symbol, 'no_data', bars)
+        if bars < min_bars:
+            logger.error(
+                "Backtest for %s/%s loaded %d bars, below the strategy minimum "
+                "of %d", strategy.name, symbol, bars, min_bars,
+            )
+            return self._error_result(
+                strategy, symbol, 'insufficient_bars', bars, data=data,
+            )
 
         # Generate signals from our strategy
         signals = strategy.run(data, symbol)

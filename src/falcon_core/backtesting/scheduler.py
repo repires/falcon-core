@@ -312,6 +312,12 @@ class FeedbackLoopScheduler:
                                     win_rate=result.win_rate,
                                     total_trades=result.total_trades,
                                     signals_count=len(result.signals),
+                                    status=result.status,
+                                    reason=result.reason,
+                                    bars_loaded=result.bars_loaded,
+                                    engine_used=result.engine_used,
+                                    bar_frequency=result.bar_frequency,
+                                    metrics_reliable=result.metrics_reliable,
                                     parameters=custom_params or {},
                                 )
                                 self._results_store.store_backtest_run(record)

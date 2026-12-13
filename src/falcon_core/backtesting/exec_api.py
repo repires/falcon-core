@@ -165,7 +165,9 @@ def _summary_from_result(result: Any) -> Dict:
     """Pull a JSON-safe summary from an engine BacktestResult (or its .to_dict())."""
     src = result.to_dict() if hasattr(result, "to_dict") else dict(result)
     keys = ("total_trades", "win_rate", "total_return", "sharpe_ratio",
-            "profit_factor", "expectancy", "max_drawdown")
+            "profit_factor", "expectancy", "max_drawdown",
+            "status", "reason", "bars_loaded", "engine_used",
+            "bar_frequency", "metrics_reliable")
     summary = {k: src.get(k) for k in keys if k in src}
     # Per-trade R distribution is NOT computed by the engine (it needs signal-pairing from
     # backtest_intraday). Expose it only if the result already carries it — never fabricate.
@@ -198,6 +200,12 @@ def _build_record(record_cls, *, strategy: str, symbol: str, trading_date: str, 
             "profit_factor": summary.get("profit_factor"),
             "mean_R": summary.get("mean_R"),
         },
+        status=summary.get("status", "ok"),
+        reason=summary.get("reason", "no_trades"),
+        bars_loaded=int(summary.get("bars_loaded") or 0),
+        engine_used=summary.get("engine_used", "unknown"),
+        bar_frequency=summary.get("bar_frequency", "unknown"),
+        metrics_reliable=bool(summary.get("metrics_reliable", False)),
     )
 
 

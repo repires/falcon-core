@@ -35,6 +35,12 @@ class FakeRecord:
     total_trades: int = 0
     signals_count: int = 0
     parameters: Dict = None
+    status: str = "ok"
+    reason: str = "no_trades"
+    bars_loaded: int = 0
+    engine_used: str = "unknown"
+    bar_frequency: str = "unknown"
+    metrics_reliable: bool = False
 
 
 class FakeResult:

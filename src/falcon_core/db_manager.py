@@ -252,6 +252,7 @@ class DatabaseManager:
         self._create_backtest_results_tables()
         self._migrate_trading_columns()
         self._migrate_price_scale()
+        self._migrate_backtest_columns()
         logger.info("Database schema initialized successfully")
 
     #: Columns the trader writes that the original CREATE TABLE statements
@@ -267,6 +268,16 @@ class DatabaseManager:
         },
         "account": {
             "initial_balance": {"sqlite": "REAL", "postgresql": "DECIMAL(15,2)"},
+        },
+    }
+    _BACKTEST_COLUMN_MIGRATIONS = {
+        "backtest_runs": {
+            "status": {"sqlite": "TEXT", "postgresql": "VARCHAR(20)"},
+            "reason": {"sqlite": "TEXT", "postgresql": "VARCHAR(50)"},
+            "bars_loaded": {"sqlite": "INTEGER", "postgresql": "INTEGER"},
+            "engine_used": {"sqlite": "TEXT", "postgresql": "VARCHAR(50)"},
+            "bar_frequency": {"sqlite": "TEXT", "postgresql": "VARCHAR(50)"},
+            "metrics_reliable": {"sqlite": "BOOLEAN", "postgresql": "BOOLEAN"},
         },
     }
 
@@ -368,6 +379,25 @@ class DatabaseManager:
                     logger.warning(
                         "Could not add %s.%s: %s", table, name, exc,
                     )
+
+    def _migrate_backtest_columns(self):
+        """Add provenance columns to backtest_runs table. Idempotent and additive."""
+        for table, columns in self._BACKTEST_COLUMN_MIGRATIONS.items():
+            present = self._existing_columns(table)
+            if not present:
+                continue  # table absent; CREATE TABLE above already handled it
+            for name, types in columns.items():
+                if name in present:
+                    continue
+                col_type = types[self.db_type]
+                try:
+                    self.execute(f"ALTER TABLE {table} ADD COLUMN {name} {col_type}")
+                    logger.info("Added %s.%s (%s)", table, name, col_type)
+                except Exception as exc:
+                    logger.warning(
+                        "Could not add %s.%s: %s", table, name, exc,
+                    )
+
 
     def _create_trading_tables(self):
         """Create paper trading tables"""
