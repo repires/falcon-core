@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
+from falcon_core.market_calendar import sessions_between
 
 logger = logging.getLogger(__name__)
 
@@ -208,18 +209,7 @@ class DataSyncPipeline:
         Returns:
             List of sync result dicts
         """
-        results = []
-        current = start
-
-        while current <= end:
-            # Skip weekends
-            if current.weekday() < 5:
-                result = self.sync_daily(current)
-                results.append(result)
-
-            current += timedelta(days=1)
-
-        return results
+        return [self.sync_daily(d) for d in sessions_between(start, end)]
 
     def backfill_minute(self, start: date, end: date) -> List[Dict[str, Any]]:
         """
@@ -232,18 +222,7 @@ class DataSyncPipeline:
         Returns:
             List of sync result dicts
         """
-        results = []
-        current = start
-
-        while current <= end:
-            # Skip weekends
-            if current.weekday() < 5:
-                result = self.sync_minute(current)
-                results.append(result)
-
-            current += timedelta(days=1)
-
-        return results
+        return [self.sync_minute(d) for d in sessions_between(start, end)]
 
     def _bulk_load_daily(self, df: pd.DataFrame) -> int:
         """Bulk load daily bars using COPY + upsert staging table."""

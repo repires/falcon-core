@@ -300,6 +300,7 @@ class ProposalReviewer:
         from falcon_core.backtesting.strategy_loader import load_strategy_from_code, validate_strategy_code
         from falcon_core.backtesting.data_feed import DataFeed
         from falcon_core.backtesting.engine import SimpleBacktestEngine
+        from falcon_core.market_calendar import previous_session
         from datetime import date, timedelta
 
         # Validate code first
@@ -315,7 +316,7 @@ class ProposalReviewer:
             return {'error': f"Failed to load: {e}"}
 
         feed = DataFeed(db_manager=self.db)
-        end_date = date.today() - timedelta(days=1)
+        end_date = previous_session(date.today())
         start_date = end_date - timedelta(days=42)
 
         all_returns = []
