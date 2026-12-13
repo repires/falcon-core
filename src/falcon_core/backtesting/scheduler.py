@@ -312,7 +312,21 @@ class FeedbackLoopScheduler:
                                     win_rate=result.win_rate,
                                     total_trades=result.total_trades,
                                     signals_count=len(result.signals),
-                                    parameters=custom_params or {},
+                                    status=result.status,
+                                    reason=result.reason,
+                                    metrics_reliable=result.metrics_reliable,
+                                    bars_loaded=result.bars_loaded,
+                                    engine_used=result.engine_used,
+                                    bar_frequency=result.bar_frequency,
+                                    parameters={
+                                        **(custom_params or {}),
+                                        "status": result.status,
+                                        "reason": result.reason,
+                                        "metrics_reliable": result.metrics_reliable,
+                                        "bars_loaded": result.bars_loaded,
+                                        "engine_used": result.engine_used,
+                                        "bar_frequency": result.bar_frequency,
+                                    },
                                 )
                                 self._results_store.store_backtest_run(record)
                             except Exception as e:

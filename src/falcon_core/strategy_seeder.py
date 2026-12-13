@@ -246,6 +246,12 @@ def run_backtests(db) -> Dict[str, Any]:
                         win_rate=result.win_rate,
                         total_trades=result.total_trades,
                         signals_count=getattr(result, 'signals_count', 0) or 0,
+                        status=getattr(result, 'status', 'ok'),
+                        reason=getattr(result, 'reason', None),
+                        metrics_reliable=getattr(result, 'metrics_reliable', True),
+                        bars_loaded=getattr(result, 'bars_loaded', 0) or 0,
+                        engine_used=getattr(result, 'engine_used', 'simple'),
+                        bar_frequency=getattr(result, 'bar_frequency', None),
                         parameters=strategy.params.to_dict() if hasattr(strategy.params, 'to_dict') else None,
                     )
                     results_store.store_backtest_run(record)

@@ -38,6 +38,12 @@ class BacktestRunRecord:
     total_trades: int = 0
     signals_count: int = 0
     parameters: Dict = None
+    status: str = "ok"
+    reason: Optional[str] = None
+    metrics_reliable: bool = True
+    bars_loaded: int = 0
+    engine_used: str = "simple"
+    bar_frequency: Optional[str] = None
     created_at: datetime = None
 
     def to_dict(self) -> Dict:
@@ -130,6 +136,12 @@ class BacktestResultsStore:
                 total_trades INTEGER DEFAULT 0,
                 signals_count INTEGER DEFAULT 0,
                 parameters TEXT,
+                status TEXT DEFAULT 'ok',
+                reason TEXT,
+                metrics_reliable BOOLEAN DEFAULT 1,
+                bars_loaded INTEGER DEFAULT 0,
+                engine_used TEXT DEFAULT 'simple',
+                bar_frequency TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )""",
             """CREATE TABLE IF NOT EXISTS feedback_results (
@@ -166,6 +178,19 @@ class BacktestResultsStore:
                 cursor.execute(stmt)
             except Exception as e:
                 logger.warning(f"Table creation warning: {e}")
+
+        # Existing standalone DBs: add provenance columns (CREATE IF NOT EXISTS is a no-op)
+        cols = {r[1] for r in cursor.execute("PRAGMA table_info(backtest_runs)")}
+        for col, ddl in (
+            ("status", "status TEXT DEFAULT 'ok'"),
+            ("reason", "reason TEXT"),
+            ("metrics_reliable", "metrics_reliable BOOLEAN DEFAULT 1"),
+            ("bars_loaded", "bars_loaded INTEGER DEFAULT 0"),
+            ("engine_used", "engine_used TEXT DEFAULT 'simple'"),
+            ("bar_frequency", "bar_frequency TEXT"),
+        ):
+            if col not in cols:
+                cursor.execute(f"ALTER TABLE backtest_runs ADD COLUMN {ddl}")
 
         conn.commit()
 
@@ -211,8 +236,9 @@ class BacktestResultsStore:
             INSERT INTO backtest_runs
             (strategy_name, symbol, trading_date, interval, total_return,
              max_drawdown, sharpe_ratio, win_rate, total_trades, signals_count,
-             parameters)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             parameters, status, reason, metrics_reliable, bars_loaded,
+             engine_used, bar_frequency)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             record.strategy_name,
             record.symbol,
@@ -225,6 +251,12 @@ class BacktestResultsStore:
             int(record.total_trades),
             int(record.signals_count),
             json.dumps(record.parameters, default=float) if record.parameters else None,
+            record.status,
+            record.reason,
+            record.metrics_reliable,
+            int(record.bars_loaded or 0),
+            record.engine_used,
+            record.bar_frequency,
         ))
         return result if isinstance(result, int) else 0
 

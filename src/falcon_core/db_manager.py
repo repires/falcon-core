@@ -268,6 +268,15 @@ class DatabaseManager:
         "account": {
             "initial_balance": {"sqlite": "REAL", "postgresql": "DECIMAL(15,2)"},
         },
+        # Provenance (falcon-core#21): why a run has no trades / which engine ran it.
+        "backtest_runs": {
+            "status": {"sqlite": "TEXT DEFAULT 'ok'", "postgresql": "VARCHAR(20) DEFAULT 'ok'"},
+            "reason": {"sqlite": "TEXT", "postgresql": "TEXT"},
+            "metrics_reliable": {"sqlite": "INTEGER DEFAULT 1", "postgresql": "BOOLEAN DEFAULT TRUE"},
+            "bars_loaded": {"sqlite": "INTEGER DEFAULT 0", "postgresql": "INTEGER DEFAULT 0"},
+            "engine_used": {"sqlite": "TEXT DEFAULT 'simple'", "postgresql": "VARCHAR(50) DEFAULT 'simple'"},
+            "bar_frequency": {"sqlite": "TEXT", "postgresql": "VARCHAR(20)"},
+        },
     }
 
     #: Decimals a price column must carry. The operator's convention: below
@@ -1187,6 +1196,12 @@ class DatabaseManager:
                     total_trades INTEGER DEFAULT 0,
                     signals_count INTEGER DEFAULT 0,
                     parameters TEXT,
+                    status TEXT DEFAULT 'ok',
+                    reason TEXT,
+                    metrics_reliable INTEGER DEFAULT 1,
+                    bars_loaded INTEGER DEFAULT 0,
+                    engine_used TEXT DEFAULT 'simple',
+                    bar_frequency TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             '''
@@ -1232,6 +1247,12 @@ class DatabaseManager:
                     total_trades INTEGER DEFAULT 0,
                     signals_count INTEGER DEFAULT 0,
                     parameters TEXT,
+                    status VARCHAR(20) DEFAULT 'ok',
+                    reason TEXT,
+                    metrics_reliable BOOLEAN DEFAULT TRUE,
+                    bars_loaded INTEGER DEFAULT 0,
+                    engine_used VARCHAR(50) DEFAULT 'simple',
+                    bar_frequency VARCHAR(20),
                     created_at TIMESTAMP DEFAULT NOW()
                 )
             '''

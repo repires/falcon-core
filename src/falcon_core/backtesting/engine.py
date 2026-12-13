@@ -762,6 +762,12 @@ class BTBacktestEngine(BacktestEngine):
             equity_curve=bt_result.prices[strategy.name],
             signals=signals,
             params_used=strategy.params.to_dict(),
+            status='ok',
+            reason=None,
+            metrics_reliable=len(data) >= MIN_RETURN_OBSERVATIONS,
+            bars_loaded=len(data),
+            engine_used='bt',
+            bar_frequency=_infer_bar_frequency(data),
         )
 
 

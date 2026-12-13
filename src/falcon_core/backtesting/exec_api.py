@@ -167,6 +167,15 @@ def _summary_from_result(result: Any) -> Dict:
     keys = ("total_trades", "win_rate", "total_return", "sharpe_ratio",
             "profit_factor", "expectancy", "max_drawdown")
     summary = {k: src.get(k) for k in keys if k in src}
+    # Add provenance fields
+    summary.update({
+        "status": src.get("status", "ok"),
+        "reason": src.get("reason"),
+        "metrics_reliable": src.get("metrics_reliable", True),
+        "bars_loaded": src.get("bars_loaded", 0),
+        "engine_used": src.get("engine_used", "simple"),
+        "bar_frequency": src.get("bar_frequency"),
+    })
     # Per-trade R distribution is NOT computed by the engine (it needs signal-pairing from
     # backtest_intraday). Expose it only if the result already carries it — never fabricate.
     if "mean_R" in src:
@@ -179,7 +188,7 @@ def _summary_from_result(result: Any) -> Dict:
 def _build_record(record_cls, *, strategy: str, symbol: str, trading_date: str, interval: str,
                   slippage_bps: float, commission: float, summary: Dict) -> Any:
     """Build a BacktestRunRecord, stashing R/expectancy/track/slippage in `parameters` (schema-loss trap)."""
-    return record_cls(
+    record = record_cls(
         strategy_name=strategy,
         symbol=symbol,
         trading_date=date.fromisoformat(trading_date),
@@ -197,8 +206,18 @@ def _build_record(record_cls, *, strategy: str, symbol: str, trading_date: str, 
             "expectancy": summary.get("expectancy"),
             "profit_factor": summary.get("profit_factor"),
             "mean_R": summary.get("mean_R"),
+            "status": summary.get("status", "ok"),
+            "reason": summary.get("reason"),
+            "metrics_reliable": summary.get("metrics_reliable", True),
+            "bars_loaded": summary.get("bars_loaded", 0),
+            "engine_used": summary.get("engine_used", "simple"),
+            "bar_frequency": summary.get("bar_frequency"),
         },
     )
+    for field in ("status", "reason", "metrics_reliable", "bars_loaded", "engine_used", "bar_frequency"):
+        if hasattr(record, field) and field in summary:
+            setattr(record, field, summary[field])
+    return record
 
 
 # --------------------------------------------------------------------------- core (pure, DI)
