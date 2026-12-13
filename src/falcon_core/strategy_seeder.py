@@ -148,6 +148,7 @@ def run_backtests(db) -> Dict[str, Any]:
     """
     from falcon_core.backtesting.strategies import get_available_strategies
     from datetime import timedelta, date as date_type
+    from falcon_core.market_calendar import previous_session
 
     try:
         from falcon_core.backtesting.data_feed import DataFeed
@@ -165,7 +166,7 @@ def run_backtests(db) -> Dict[str, Any]:
 
     # Default date range: last 30 trading days (~6 weeks calendar)
     # Each day downloads a full minute-aggs file from flat files, so keep initial seed manageable
-    end_date = date_type.today() - timedelta(days=1)  # Yesterday (data lag)
+    end_date = previous_session(date.today())
     start_date = end_date - timedelta(days=42)  # ~30 trading days
 
     # Get all strategies in backtest status

@@ -628,11 +628,10 @@ class DataFeed:
         if isinstance(day1_date, str):
             day1_date = datetime.strptime(day1_date, "%Y-%m-%d")
 
-        # Day 2 is the next trading day
-        day2_date = day1_date + timedelta(days=1)
-        # Skip weekends
-        while day2_date.weekday() >= 5:
-            day2_date += timedelta(days=1)
+        # Day 2 is the next trading session (skips weekends and holidays)
+        day2_date = market_calendar.next_session(day1_date)
+        if isinstance(day1_date, datetime):
+            day2_date = datetime.combine(day2_date, day1_date.timetz().replace(tzinfo=None))
 
         day1_data = self.get_intraday_bars(symbol, day1_date, interval)
         day2_data = self.get_intraday_bars(symbol, day2_date, interval)
@@ -666,9 +665,10 @@ class DataFeed:
         if isinstance(trading_date, str):
             trading_date = datetime.strptime(trading_date, "%Y-%m-%d")
 
-        prev_date = trading_date - timedelta(days=1)
-        while prev_date.weekday() >= 5:
-            prev_date -= timedelta(days=1)
+        # Previous close is from the previous trading session
+        prev_date = market_calendar.previous_session(trading_date)
+        if isinstance(trading_date, datetime):
+            prev_date = datetime.combine(prev_date, trading_date.timetz().replace(tzinfo=None))
 
         gappers = []
 

@@ -14,7 +14,7 @@ Usage:
 import argparse
 import logging
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,10 +39,15 @@ def _get_pipeline():
 def _parse_date(date_str: str) -> date:
     return datetime.strptime(date_str, '%Y-%m-%d').date()
 
+def _default_target() -> date:
+    """Most recent completed session (today's flat file publishes after close)."""
+    from falcon_core.market_calendar import previous_session
+    return previous_session(date.today())
+
 
 def cmd_daily(args):
     """Sync daily bars for a single date."""
-    target = _parse_date(args.date) if args.date else date.today() - timedelta(days=1)
+    target = _parse_date(args.date) if args.date else _default_target()
 
     print(f"Syncing daily bars for {target}...")
     pipeline = _get_pipeline()
@@ -54,7 +59,7 @@ def cmd_daily(args):
 
 def cmd_minute(args):
     """Sync minute bars for a single date."""
-    target = _parse_date(args.date) if args.date else date.today() - timedelta(days=1)
+    target = _parse_date(args.date) if args.date else _default_target()
 
     print(f"Syncing minute bars for {target}...")
     pipeline = _get_pipeline()
@@ -67,7 +72,7 @@ def cmd_minute(args):
 def cmd_backfill(args):
     """Backfill bars for a date range."""
     start = _parse_date(args.start)
-    end = _parse_date(args.end) if args.end else date.today() - timedelta(days=1)
+    end = _parse_date(args.end) if args.end else _default_target()
     sync_type = args.type
 
     print(f"Backfilling {sync_type} bars from {start} to {end}...")

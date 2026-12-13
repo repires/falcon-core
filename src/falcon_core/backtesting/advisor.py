@@ -600,12 +600,13 @@ class StrategyAdvisor:
             from falcon_core.backtesting.data_feed import DataFeed
             from falcon_core.backtesting.engine import SimpleBacktestEngine
             from datetime import timedelta, date as date_type
+            from falcon_core.market_calendar import previous_session
         except ImportError as e:
             logger.error(f"Backtesting dependencies not available: {e}")
             return None
 
         feed = DataFeed(db_manager=self.db)
-        end_date = date_type.today() - timedelta(days=1)
+        end_date = previous_session(date_type.today())
         start_date = end_date - timedelta(days=42)
 
         current_metrics = self._run_backtest_suite(
