@@ -16,7 +16,7 @@ from falcon_core.finviz_client import (
     fetch_finviz_stocks,
 )
 from falcon_core.config import FalconConfig, get_config
-from falcon_core import prices
+from falcon_core.health import get_git_sha, health_status
 
 # Backtesting module (lazy import to avoid dependency issues)
 def get_backtest_engine(*args, **kwargs):
@@ -57,6 +57,7 @@ __all__ = [
     "get_backtest_engine",
     "get_optimizer",
     "get_data_feed",
-    # Data Sync
     "get_data_sync_pipeline",
+    "get_git_sha",
+    "health_status",
 ]
