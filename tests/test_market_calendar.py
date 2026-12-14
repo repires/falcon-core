@@ -236,3 +236,35 @@ def test_agrees_with_exchange_calendars_if_installed():
         expected = xnys.is_session(day.isoformat())
         assert is_session(day) is bool(expected), f"disagreement on {day}"
         day += dt.timedelta(days=1)
+
+# --------------------------------------------------------------------------
+# consumers: range loops must skip holidays, not just weekends
+# --------------------------------------------------------------------------
+
+def test_data_sync_backfill_skips_labor_day():
+    """backfill_daily/backfill_minute iterate calendar days; the guard must
+    be is_session, or Labor Day 2026 (a Monday) gets synced."""
+    import sys
+    import types
+
+    if "pandas" not in sys.modules:
+        try:
+            import pandas  # noqa: F401
+        except ImportError:
+            stub = types.ModuleType("pandas")
+            stub.DataFrame = object
+            sys.modules["pandas"] = stub
+
+    from falcon_core.data_sync import DataSyncPipeline
+
+    pipe = object.__new__(DataSyncPipeline)
+    daily, minute = [], []
+    pipe.sync_daily = lambda d: daily.append(d) or {}
+    pipe.sync_minute = lambda d: minute.append(d) or {}
+
+    pipe.backfill_daily(dt.date(2026, 9, 4), dt.date(2026, 9, 8))
+    pipe.backfill_minute(dt.date(2026, 9, 4), dt.date(2026, 9, 8))
+
+    expected = [dt.date(2026, 9, 4), dt.date(2026, 9, 8)]  # Fri, Tue
+    assert daily == expected
+    assert minute == expected
