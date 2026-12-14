@@ -261,6 +261,8 @@ def load_strategies_from_directory(path: str) -> Dict[str, Type[BaseStrategy]]:
     for py_file in sorted(dir_path.glob('*.py')):
         if py_file.name.startswith('_'):
             continue
+        if py_file.name in ("base.py", "__init__.py"):
+            continue
 
         try:
             code = py_file.read_text()
@@ -286,6 +288,7 @@ def get_all_strategies(db=None) -> Dict[str, Type[BaseStrategy]]:
     """Load all strategy plugins from all sources.
 
     Sources (in order, later sources override on name conflict):
+      0. Bundled repo strategies (src/falcon_core/backtesting/strategies/)
       1. Plugin directory (FALCON_STRATEGY_DIR)
       2. Database (strategy_roster.strategy_code) — takes precedence
 
@@ -296,6 +299,12 @@ def get_all_strategies(db=None) -> Dict[str, Type[BaseStrategy]]:
         Dict mapping strategy_name to strategy class
     """
     strategies = {}
+
+    # 0. Load bundled repo strategies (lowest precedence)
+    from .strategies import __file__ as strategies_pkg_file
+    bundled_dir = Path(strategies_pkg_file).parent
+    if bundled_dir.exists():
+        strategies.update(load_strategies_from_directory(str(bundled_dir)))
 
     # 1. Load from plugin directory
     strategy_dir = os.getenv(

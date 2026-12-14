@@ -29,3 +29,12 @@ strategies/
 src/falcon_core/backtesting/strategies/[a-z]*.py
 !src/falcon_core/backtesting/strategies/base.py
 !src/falcon_core/backtesting/strategies/__init__.py
+!src/falcon_core/backtesting/strategies/atr_breakout.py
+!src/falcon_core/backtesting/strategies/gap_fill_fade.py
+!src/falcon_core/backtesting/strategies/market_memory.py
+!src/falcon_core/backtesting/strategies/microstructure_momentum.py
+!src/falcon_core/backtesting/strategies/one_candle_rule.py
+!src/falcon_core/backtesting/strategies/opening_range_breakout.py
+!src/falcon_core/backtesting/strategies/red_to_green.py
+!src/falcon_core/backtesting/strategies/volatility_squeeze.py
+!src/falcon_core/backtesting/strategies/vwap_bounce.py
