@@ -62,11 +62,10 @@ class BacktestEngineSentinel(BaseSentinel):
         try:
             from falcon_core.backtesting.data_feed import DataFeed
             feed = DataFeed()
-            # Use a 5-day window from a recent period
-            end_date = datetime.now() - timedelta(days=3)
-            while end_date.weekday() >= 5:
-                end_date -= timedelta(days=1)
-            start_date = end_date - timedelta(days=7)
+            # Use a 5-day window from a recent period (market-aware)
+            from falcon_core import market_calendar
+            end_date = market_calendar.previous_session(datetime.now())
+            start_date = market_calendar.previous_session(end_date - timedelta(days=5))
 
             interval = "1d"
             data = feed.get_historical_data(
