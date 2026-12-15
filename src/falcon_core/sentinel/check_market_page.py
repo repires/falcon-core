@@ -3,6 +3,7 @@
 import os
 import logging
 from datetime import datetime
+from falcon_core.market_calendar import EASTERN, is_session
 from falcon_core.sentinel.base import BaseSentinel, SentinelResult, SentinelStatus
 
 logger = logging.getLogger(__name__)
@@ -12,6 +13,14 @@ SYMBOLS = ['SPY', 'TQQQ', 'VIXY', 'BNO']
 MAX_PRICE_DRIFT = 0.50  # dollars
 # Max acceptable staleness for minute bars during market hours
 MAX_DELAY_MINUTES = 25
+
+def _et_date():
+    """Current date in Eastern -- the date the market's calendar keeps.
+
+    The staleness gates below compare a UTC hour against the session window;
+    the session they are asking about is an Eastern one.
+    """
+    return datetime.now(EASTERN).date()
 
 
 class MarketPageSentinel(BaseSentinel):
@@ -108,10 +117,11 @@ class MarketPageSentinel(BaseSentinel):
                 continue
 
             if not results:
-                # Market may be closed — check if that's expected
+                # Market may be closed — check if that's expected. A weekday-only
+                # gate read a Monday holiday as a live session (falcon-core#20),
+                # so ask the calendar as well as the clock.
                 hour = now.hour
-                weekday = now.weekday()
-                if weekday >= 5 or hour < 13 or hour >= 21:  # UTC market hours ~13:30-20:00
+                if not is_session(_et_date()) or hour < 13 or hour >= 21:  # UTC market hours ~13:30-20:00
                     checked.append(f"{sym}: no minute bars (market closed), page=${page_price:.2f}")
                     continue
                 else:
@@ -133,8 +143,7 @@ class MarketPageSentinel(BaseSentinel):
             # Check staleness
             if delay_min > MAX_DELAY_MINUTES:
                 hour = now.hour
-                weekday = now.weekday()
-                if weekday < 5 and 13 <= hour < 21:
+                if is_session(_et_date()) and 13 <= hour < 21:
                     issues.append(f"{sym}: data is {delay_min:.0f}m old (expected <{MAX_DELAY_MINUTES}m)")
 
             # Check prev_close is set

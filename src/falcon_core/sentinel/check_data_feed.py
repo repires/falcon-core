@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime
+from falcon_core.market_calendar import EASTERN, is_session
 from falcon_core.sentinel.base import (
     BaseSentinel,
     SentinelResult,
@@ -12,6 +13,14 @@ from falcon_core.sentinel.base import (
 logger = logging.getLogger(__name__)
 
 PROBE_SYMBOL = "SPY"
+
+def _market_now():
+    """Current moment in Eastern -- the timezone the calendar keeps.
+
+    The closed-market gates below compare an hour of day against the session
+    window, and the host's local timezone is not guaranteed to be Eastern.
+    """
+    return datetime.now(EASTERN)
 
 
 class DataFeedSentinel(BaseSentinel):
@@ -201,6 +210,7 @@ class PolygonMinuteSentinel(BaseSentinel):
 
         # Fetch most recent minute bars
         now = datetime.now()
+        now_et = _market_now()
         today = now.strftime("%Y-%m-%d")
         url = (
             f"https://api.polygon.io/v2/aggs/ticker/{PROBE_SYMBOL}"
@@ -231,10 +241,12 @@ class PolygonMinuteSentinel(BaseSentinel):
         results = data.get("results", [])
 
         if not results:
-            # Could be outside market hours
-            weekday = now.weekday()
-            hour = now.hour
-            if weekday >= 5 or hour < 4 or hour >= 20:
+            # No bars means the market was not open -- a weekend, a holiday, or
+            # a gap in the session. A weekday-only gate read a Monday holiday as
+            # a live session and reported WARN (falcon-core#20), so ask the
+            # calendar as well as the clock.
+            hour = now_et.hour
+            if not is_session(now_et.date()) or hour < 4 or hour >= 20:
                 return SentinelResult(
                     name=self.name,
                     status=SentinelStatus.PASS,
@@ -261,9 +273,8 @@ class PolygonMinuteSentinel(BaseSentinel):
         # On a DELAYED plan, expect ~15-20 min delay during market hours
         if delay_minutes > 30:
             # Could be outside market hours
-            weekday = now.weekday()
-            hour = now.hour
-            if weekday >= 5 or hour < 9 or hour >= 17:
+            hour = now_et.hour
+            if not is_session(now_et.date()) or hour < 9 or hour >= 17:
                 return SentinelResult(
                     name=self.name,
                     status=SentinelStatus.PASS,
