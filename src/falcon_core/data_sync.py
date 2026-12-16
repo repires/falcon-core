@@ -15,6 +15,8 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from falcon_core import market_calendar
+
 logger = logging.getLogger(__name__)
 
 
@@ -212,8 +214,10 @@ class DataSyncPipeline:
         current = start
 
         while current <= end:
-            # Skip weekends
-            if current.weekday() < 5:
+            # Skip non-sessions: weekends and market holidays. The weekday-only
+            # test asked S3 for Labor Day 2026-09-07's key and loaded an empty
+            # no_data row (falcon-core#20).
+            if market_calendar.is_session(current):
                 result = self.sync_daily(current)
                 results.append(result)
 
@@ -236,8 +240,8 @@ class DataSyncPipeline:
         current = start
 
         while current <= end:
-            # Skip weekends
-            if current.weekday() < 5:
+            # Skip non-sessions: weekends and market holidays (falcon-core#20).
+            if market_calendar.is_session(current):
                 result = self.sync_minute(current)
                 results.append(result)
 

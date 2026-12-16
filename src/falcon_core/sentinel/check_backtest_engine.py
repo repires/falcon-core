@@ -2,7 +2,12 @@
 
 import logging
 from datetime import datetime, timedelta
-from falcon_core.sentinel.base import BaseSentinel, SentinelResult, SentinelStatus
+from falcon_core.sentinel.base import (
+    BaseSentinel,
+    SentinelResult,
+    SentinelStatus,
+    probe_session,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,10 +67,10 @@ class BacktestEngineSentinel(BaseSentinel):
         try:
             from falcon_core.backtesting.data_feed import DataFeed
             feed = DataFeed()
-            # Use a 5-day window from a recent period
-            end_date = datetime.now() - timedelta(days=3)
-            while end_date.weekday() >= 5:
-                end_date -= timedelta(days=1)
+            # A recent completed session, holiday-aware. The weekday-only skip
+            # put Labor Day 2026-09-07 three days back on 2026-09-10 and probed
+            # a closed session (falcon-core#20).
+            end_date = datetime.strptime(probe_session(), "%Y-%m-%d")
             start_date = end_date - timedelta(days=7)
 
             interval = "1d"

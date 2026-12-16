@@ -2,8 +2,9 @@
 
 import os
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from falcon_core.sentinel.base import BaseSentinel, SentinelResult, SentinelStatus
+from falcon_core.market_calendar import is_session
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,13 @@ class MarketPageSentinel(BaseSentinel):
                 continue
 
             if not results:
-                # Market may be closed — check if that's expected
+                # Market may be closed — check if that's expected. A market
+                # holiday is indistinguishable to a weekday test: Labor Day
+                # 2026-09-07 had every symbol reporting "no minute bars during
+                # market hours", four issues, FAIL (falcon-core#20).
+                if not is_session(date.today()):
+                    checked.append(f"{sym}: no minute bars (market closed — holiday), page=${page_price:.2f}")
+                    continue
                 hour = now.hour
                 weekday = now.weekday()
                 if weekday >= 5 or hour < 13 or hour >= 21:  # UTC market hours ~13:30-20:00
@@ -134,7 +141,7 @@ class MarketPageSentinel(BaseSentinel):
             if delay_min > MAX_DELAY_MINUTES:
                 hour = now.hour
                 weekday = now.weekday()
-                if weekday < 5 and 13 <= hour < 21:
+                if is_session(date.today()) and weekday < 5 and 13 <= hour < 21:
                     issues.append(f"{sym}: data is {delay_min:.0f}m old (expected <{MAX_DELAY_MINUTES}m)")
 
             # Check prev_close is set

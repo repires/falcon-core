@@ -1,7 +1,8 @@
 """Sentinel: Data feed — verify Massive flat files are the primary source."""
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
+from falcon_core import market_calendar
 from falcon_core.sentinel.base import (
     BaseSentinel,
     SentinelResult,
@@ -231,7 +232,16 @@ class PolygonMinuteSentinel(BaseSentinel):
         results = data.get("results", [])
 
         if not results:
-            # Could be outside market hours
+            # Could be outside market hours -- or a market holiday, which a
+            # weekday test cannot see and which reported WARN for the whole week
+            # after Labor Day 2026-09-07 (falcon-core#20).
+            if not market_calendar.is_session(date.today()):
+                return SentinelResult(
+                    name=self.name,
+                    status=SentinelStatus.SKIP,
+                    reason=f"{date.today()} is not a trading session, no minute bars expected",
+                    details={"status": status},
+                )
             weekday = now.weekday()
             hour = now.hour
             if weekday >= 5 or hour < 4 or hour >= 20:
@@ -260,10 +270,11 @@ class PolygonMinuteSentinel(BaseSentinel):
 
         # On a DELAYED plan, expect ~15-20 min delay during market hours
         if delay_minutes > 30:
-            # Could be outside market hours
+            # Could be outside market hours, or a non-session whose newest bar
+            # is the previous session's close -- both expected staleness.
             weekday = now.weekday()
             hour = now.hour
-            if weekday >= 5 or hour < 9 or hour >= 17:
+            if not market_calendar.is_session(date.today()) or weekday >= 5 or hour < 9 or hour >= 17:
                 return SentinelResult(
                     name=self.name,
                     status=SentinelStatus.PASS,
