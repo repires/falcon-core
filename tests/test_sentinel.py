@@ -142,6 +142,42 @@ def test_result_serializes():
     assert d["name"] == "x"
 
 
+# ── backtest-engine probe window ───────────────────────────────────────
+
+from falcon_core.sentinel.check_backtest_engine import _probe_window
+
+def test_probe_window_ends_on_a_session():
+    start, end = _probe_window()
+    assert is_session(end)
+
+def test_probe_window_skips_labor_day():
+    """The regression: the old weekday-only pick returned 2026-09-07.
+
+    2026-09-10 minus the default 3-day lag lands on Monday 2026-09-07, Labor
+    Day. The loop only rejected Saturday and Sunday, so the probe window ended
+    on a holiday and the flat-file fetch came back empty.
+    """
+    start, end = _probe_window(today=dt.date(2026, 9, 10))
+    assert end == dt.date(2026, 9, 4), "should fall back to the Friday"
+    assert end < dt.date(2026, 9, 10)
+
+@pytest.mark.parametrize("today", [
+    dt.date(2026, 9, 7),    # Labor Day itself
+    dt.date(2026, 9, 8),    # the Tuesday after
+    dt.date(2026, 11, 27),  # Black Friday (early close, still a session)
+    dt.date(2026, 12, 25),  # Christmas
+    dt.date(2027, 1, 1),    # New Year's Day
+])
+def test_probe_window_end_is_a_session_on_holiday_weeks(today):
+    start, end = _probe_window(today=today)
+    assert is_session(end), f"{end} is not a trading session"
+    assert end < today, "a probe window must not reach into the future"
+
+def test_probe_window_spans_a_week():
+    start, end = _probe_window(today=dt.date(2026, 9, 10))
+    assert (end - start).days == 7
+    assert start < end
+
 # ── sessions_since ──────────────────────────────────────────────────────
 
 def test_sessions_since_weekend_is_one_not_three():

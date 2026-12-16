@@ -1,12 +1,27 @@
 """Sentinel: Backtest engine — can load and execute a strategy end-to-end."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, date, timedelta
+from typing import Optional, Tuple
 from falcon_core.sentinel.base import BaseSentinel, SentinelResult, SentinelStatus
 
 logger = logging.getLogger(__name__)
 
 PROBE_SYMBOL = "SPY"
+
+def _probe_window(lag_days: int = 3, today: Optional[date] = None) -> Tuple[date, date]:
+    """``(start, end)`` dates for the engine probe's data fetch.
+
+    This window used to be built by subtracting three days and skipping only
+    weekends, so a Monday holiday passed the weekday filter and the probe asked
+    the data feed for a session that never happened -- the Labor Day
+    2026-09-07 failure (falcon-core#20). ``probe_session`` is the
+    calendar-aware pick the other sentinels already use.
+    """
+    from falcon_core.sentinel.base import probe_session
+
+    end = datetime.strptime(probe_session(lag_days=lag_days, today=today), "%Y-%m-%d").date()
+    return end - timedelta(days=7), end
 
 
 class BacktestEngineSentinel(BaseSentinel):
@@ -62,11 +77,9 @@ class BacktestEngineSentinel(BaseSentinel):
         try:
             from falcon_core.backtesting.data_feed import DataFeed
             feed = DataFeed()
-            # Use a 5-day window from a recent period
-            end_date = datetime.now() - timedelta(days=3)
-            while end_date.weekday() >= 5:
-                end_date -= timedelta(days=1)
-            start_date = end_date - timedelta(days=7)
+            # A week-long window ending on a real session. The old weekday-only
+            # pick returned Monday 2026-09-07 -- Labor Day.
+            start_date, end_date = _probe_window()
 
             interval = "1d"
             data = feed.get_historical_data(
